@@ -21,12 +21,11 @@ self.addEventListener('message',e=>{e.waitUntil((async()=>{try{
 const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json; charset=utf-8',svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',ico:'image/x-icon',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',m4a:'audio/mp4',woff:'font/woff',woff2:'font/woff2',ttf:'font/ttf',otf:'font/otf',pdf:'application/pdf',txt:'text/plain; charset=utf-8'};
 const common={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 function reject(status,message){return new Response(message,{status,headers:{...common,'Content-Type':'text/plain; charset=utf-8'}});}
-function route(url){const path=url.pathname.slice(PREFIX.length);if(path==='diary/20.html')return{branch:'private-diaries',diaryNumber:'20'};if(!path.startsWith('site/'))return null;let parts;try{parts=path.slice(5).split('/').map(decodeURIComponent);}catch{return null;}if(parts.some(p=>p==='..'||p==='.'||p.includes('/')||p.includes('\\')||p.startsWith('.')))return null;if(parts.at(-1)==='')parts[parts.length-1]='index.html';return{branch:'site-assets',path:parts.join('/')};}
+function route(url){const path=url.pathname.slice(PREFIX.length);if(!path.startsWith('site/'))return null;let parts;try{parts=path.slice(5).split('/').map(decodeURIComponent);}catch{return null;}if(parts.some(p=>p==='..'||p==='.'||p.includes('/')||p.includes('\\')||p.startsWith('.')))return null;if(parts.at(-1)==='')parts[parts.length-1]='index.html';return{branch:'site-assets',path:parts.join('/')};}
 async function privateFetch(request,url){
  try{
   const auth=await session('get');if(!auth?.token||auth.expires<Date.now())return request.mode==='navigate'?Response.redirect(SCOPE.href,303):reject(401,'请重新登录。');
   const target=route(url);if(!target)return reject(404,'内容不存在。');
-  if(target.diaryNumber){const listing=await fetch(`${API}/contents?ref=private-diaries`,{headers:headers(auth.token),cache:'no-store',credentials:'omit',redirect:'error'});if(!listing.ok)return reject(listing.status,'无法读取私人目录。');const files=await listing.json(),file=files.find(f=>f.type==='file'&&f.name.startsWith(target.diaryNumber+' ')&&f.name.endsWith('.html'));if(!file)return reject(404,'私人阅读不存在。');target.path=file.name;}
   const p=target.path.split('/').map(encodeURIComponent).join('/');const resource=`${API}/contents/${p}?ref=${target.branch}`;
   const h={...headers(auth.token),Accept:'application/vnd.github.raw+json'};
   const upstream=await fetch(resource,{headers:h,cache:'no-store',credentials:'omit',redirect:'error'});
@@ -34,7 +33,7 @@ async function privateFetch(request,url){
   const ext=target.path.split('.').at(-1).toLowerCase();const type=TYPES[ext]||'application/octet-stream';
   if(request.method==='HEAD')return new Response(null,{headers:{...common,'Content-Type':type}});
   if(ext==='html'){
-   let html=await upstream.text();html=html.replace(/<\/body\s*>/i,`<script src="${SCOPE.pathname}private-session.js"></script></body>`);
+   let html=await upstream.text();html=html.replace(/<\/body\s*>/i,`<script src="${SCOPE.pathname}private-session.js?v=2"></script></body>`);
    return new Response(html,{headers:{...common,'Content-Type':type}});
   }
   const range=request.headers.get('range');
